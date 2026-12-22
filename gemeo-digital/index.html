@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gêmeo digital pneumático</title>
+<meta name="claude:search" content="Gêmeo digital 3D interativo de uma mesa de alimentação de parafusos com duas bandejas vibratórias, quatro conjuntos de escape, válvulas e eletrocalhas, ao lado de uma célula robótica. Toque numa ligação pneumática para ver em raio-X o trajeto da mangueira por dentro da estrutura, da válvula até o atuador, com tubo, comprimento e status de montagem. Visualizador tipo digital twin de chicote pneumático.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f2,#0d1012);--pn:light-dark(#ffffff,#14181b);--ink:light-dark(#121517,#e8ecee);--mute:light-dark(#5b646b,#97a1a9);--line:light-dark(#e2e5e7,#252b30);--chip:light-dark(#eef0f1,#1c2125);--acc:#b8f5d0;--accInk:#0a3a22;--ok:#2fbf7f;--warn:#f2b632;--bad:#ff6a5c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:grid;grid-template-columns:minmax(0,1fr) 410px;height:100dvh;overflow:hidden}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #39d98a;outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (max-width:900px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:60dvh auto;height:auto;overflow:auto}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 30% 20%,#1d252b 0%,#0e1215 55%,#090b0d 100%);touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:16px;top:14px;right:16px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;pointer-events:none;color:#eef3f5}
+.hud h1{font-size:clamp(20px,2.6vw,30px);font-weight:700;letter-spacing:-.01em}
+.hud p{margin:4px 0 0;font-size:13px;color:#a9b5bc;max-width:46ch}
+.badge{pointer-events:auto;display:flex;align-items:center;gap:8px;background:#b8f5d0;color:#0a3a22;font-weight:600;font-size:13px;padding:7px 12px;border-radius:999px;white-space:nowrap}
+.badge i{width:8px;height:8px;border-radius:50%;background:#0a3a22;display:block}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#a9b5bc;font-size:14px;pointer-events:none}
+.tools{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;padding:0 12px}
+.bar{display:flex;gap:6px;align-items:center;background:rgba(14,18,21,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:6px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.tb{display:flex;align-items:center;gap:7px;height:44px;padding:0 12px;border:0;border-radius:11px;background:transparent;color:#cfd8dd;font-size:13px;font-weight:500;white-space:nowrap;flex:none}
+.tb svg{width:18px;height:18px;flex:none}
+.tb:hover{background:rgba(255,255,255,.07)}
+.tb[aria-pressed=true]{background:#b8f5d0;color:#0a3a22}
+.sep{width:1px;height:26px;background:rgba(255,255,255,.12);flex:none;margin:0 2px}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;transform:translate(-50%,-120%);display:flex;align-items:center;gap:6px;background:rgba(10,13,15,.78);color:#e9f0f2;font-size:12px;font-weight:500;padding:4px 9px;border-radius:8px;white-space:nowrap;border:1px solid rgba(255,255,255,.1)}
+.tag i{width:8px;height:8px;border-radius:3px;display:block;flex:none}
+.tag.end{background:#b8f5d0;color:#0a3a22;border:0;font-weight:600}
+.tag.end small{font-weight:500;opacity:.75}
+#tip{position:absolute;pointer-events:none;background:#f7faf9;color:#111;font-size:13px;padding:6px 10px;border-radius:8px;max-width:260px;box-shadow:0 6px 24px rgba(0,0,0,.35);opacity:0;transition:opacity .15s}
+.legend{position:absolute;right:16px;top:64px;display:grid;gap:6px;pointer-events:none}
+.legend span{display:flex;align-items:center;gap:8px;font-size:12px;color:#c9d3d8;justify-content:flex-end}
+.legend i{width:22px;height:5px;border-radius:3px;display:block}
+@media (max-width:600px){.legend{display:none}.hud p{display:none}.hud h1{font-size:19px}.badge{font-size:12px;padding:6px 10px}}
+</style>
+<section id="stage" aria-label="Modelo 3D">
+  <div id="load">Carregando o modelo 3D…</div>
+  <div id="labels"></div>
+  <div id="tip"></div>
+  <div class="hud">
+    <div>
+      <h1>Pneumática da mesa de parafusos</h1>
+      <p>Toque numa mangueira ou escolha uma ligação na lista para ver o trajeto em raio-X, da válvula ao atuador.</p>
+    </div>
+    <div class="badge" id="prog"><i></i><span>–</span></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="tools"><div class="bar" id="bar"></div></div>
+</section>
+
+<style>
+#panel{background:var(--pn);border-left:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column}
+@media (max-width:900px){#panel{border-left:0;border-top:1px solid var(--line);overflow:visible}}
+.tabs{display:flex;gap:4px;padding:12px 16px 0;position:sticky;top:0;background:var(--pn);z-index:3}
+.tabs button{flex:1;height:44px;border:0;border-bottom:2px solid transparent;background:none;font-weight:600;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.pane{padding:16px;display:grid;gap:14px;align-content:start}
+.pane[hidden]{display:none}
+.search{display:flex;align-items:center;gap:8px;background:var(--chip);border-radius:12px;padding:0 12px}
+.search svg{width:18px;height:18px;color:var(--mute);flex:none}
+.search input{flex:1;height:44px;border:0;background:none;color:var(--ink);font-size:16px;outline:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;font-size:13px;font-weight:500}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--pn);border-color:var(--ink)}
+.grp{display:grid;gap:4px}
+.gh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px}
+.gh h3{font-size:15px;display:flex;align-items:center;gap:8px}
+.gh h3 i{width:12px;height:12px;border-radius:4px;display:block}
+.gh small{color:var(--mute);font-size:12px}
+.it{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 10px;border:1px solid transparent;border-radius:12px;background:none;min-height:56px}
+.it:hover{background:var(--chip)}
+.it[aria-current=true]{background:var(--chip);border-color:var(--ink)}
+.ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#0d1012}
+.ic svg{width:20px;height:20px}
+.it b{display:block;font-weight:600;font-size:14px}
+.it span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);white-space:nowrap}
+.st i,.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.s-ok{background:var(--ok)}.s-pend{background:var(--bad)}.s-conf{background:var(--warn)}
+.empty{color:var(--mute);font-size:14px;padding:8px 2px}
+</style>
+<style>
+#card{border-radius:16px;background:var(--chip);padding:14px;display:grid;gap:12px}
+#card[hidden]{display:none}
+.ch{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:12px;align-items:center}
+.ch .ic{width:44px;height:44px;border-radius:12px}
+.ch h2{font-size:22px}
+.ch p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.x{width:44px;height:44px;border:0;border-radius:12px;background:none;display:grid;place-items:center}
+.x svg{width:20px;height:20px}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px}
+dt{color:var(--mute)}dd{margin:0;font-weight:500}
+.route{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
+.route span{background:var(--pn);border:1px solid var(--line);border-radius:7px;padding:3px 7px}
+.route em{font-style:normal;color:var(--mute)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--pn);border-radius:12px;padding:4px}
+.seg button{height:40px;border:0;border-radius:9px;background:none;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--pn)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--pn);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+.btn svg{width:18px;height:18px}
+.btn.pri{background:#b8f5d0;color:#0a3a22;border-color:#b8f5d0}
+.note{font-size:12px;color:var(--mute);margin:0}
+</style>
+<style>
+.big{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.kpi{background:var(--chip);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font:700 30px/1.05 "Space Grotesk",sans-serif}
+.kpi span{font-size:12px;color:var(--mute)}
+.kpi.acc{background:#b8f5d0;color:#0a3a22}.kpi.acc span{color:#21593d}
+.sec{display:grid;gap:8px}
+.sec h3{font-size:16px}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr) 56px;gap:10px;align-items:center;font-size:13px}
+.track{height:12px;background:var(--chip);border-radius:6px;position:relative;overflow:hidden}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--ink)}
+.track u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad)}
+.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.mv{display:grid;gap:6px}
+.mv h4{margin:0;font-size:13px;color:var(--mute);font-weight:600}
+.sts{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.stn{border:0;border-radius:8px;min-height:52px;padding:4px 2px;font-size:11px;line-height:1.2;display:grid;place-items:center;text-align:center;color:#0d1012;font-weight:600}
+.stn small{display:block;font-weight:500;opacity:.75}
+.stn.res{background:var(--chip);color:var(--mute)}
+.tube{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px}
+.tube span{color:var(--mute)}
+ul.notes{margin:0;padding-left:18px;font-size:13px;color:var(--mute);display:grid;gap:4px}
+</style>
+<aside id="panel">
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-lig" aria-selected="true">Ligações</button>
+    <button role="tab" id="t-res" aria-selected="false">Resumo</button>
+  </div>
+  <div class="pane" id="p-lig">
+    <div id="card" hidden></div>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Buscar: 2.1, MV2, soprador…" aria-label="Buscar ligação"></label>
+    <div class="chips" id="chips"></div>
+    <div id="list"></div>
+  </div>
+  <div class="pane" id="p-res" hidden>
+    <div class="big">
+      <div class="kpi acc"><b id="k-done">–</b><span>ligações feitas</span></div>
+      <div class="kpi"><b id="k-len">–</b><span>de mangueira no total</span></div>
+    </div>
+    <div class="sec"><h3>Mangueira para comprar</h3><div class="tube" id="tubes"></div><p class="note">Comprimento medido no trajeto do modelo, com 10% de folga.</p></div>
+    <div class="sec"><h3>Ocupação das eletrocalhas</h3><div id="ducts"></div><p class="note">Linha vermelha: 40% da seção interna, limite usual para manter espaço de manutenção.</p></div>
+    <div class="sec"><h3>Mapa das válvulas</h3><div id="mvmap" class="mv"></div><p class="note">Toque numa posição para ver a ligação.</p></div>
+    <div class="acts"><button class="btn pri" id="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copiar tabela de ligações</span></button></div>
+    <div class="sec"><h3>Sobre este modelo</h3>
+      <ul class="notes">
+        <li>Medidas estimadas pelas fotos, vídeos e pela vista da Fusion. Com o STEP da mesa, o modelo fica na medida real.</li>
+        <li>A posição de cada ligação nos manifolds é uma proposta organizada por conjunto. Confirme ou ajuste na montagem.</li>
+        <li>Status inicial estimado pelas fotos: conjuntos 1 e 3 aparecem sem peças. Toque no status para atualizar.</li>
+        <li>Saídas do CLP ficam “a definir” até fechar as substituições feitas no projeto.</li>
+        <li>Cores das mangueiras indicam o conjunto. Use “Cor real” para ver o tubo azul translúcido como montado.</li>
+      </ul>
+    </div>
+  </div>
+</aside>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+{
+/* ---------- ícones ---------- */
+const I={
+ cyl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="8" width="13" height="8" rx="1.5"/><path d="M15 12h7M9 8v8"/></svg>',
+ air:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></svg>',
+ valve:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7l8 5-8 5zM20 7l-8 5 8 5z"/><path d="M12 12V4M9 4h6"/></svg>',
+ x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>',
+ target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/></svg>',
+ table:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h18M5 8v12M19 8v12M5 14h14"/></svg>',
+ under:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M6 6v14M18 6v14"/><rect x="9" y="11" width="6" height="5" rx="1"/></svg>',
+ top:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="12" r="2.5"/><circle cx="15" cy="12" r="2.5"/></svg>',
+ xray:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 21 8v8l-9 5-9-5V8z" stroke-dasharray="3 2"/><path d="M12 12v9M12 12l9-4M12 12 3 8"/></svg>',
+ cell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="1"/><path d="M3 12h18M9 12v8"/></svg>',
+ lid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h18M5 9v8h14V9M7 13v2M11 13v2M15 13v2"/></svg>',
+ flow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h14"/><path d="m13 7 5 5-5 5"/><circle cx="7" cy="12" r="1" fill="currentColor"/></svg>',
+ color:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>',
+ tagi:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="8" cy="8" r="1.5"/></svg>',
+};
+
+/* ---------- dados ---------- */
+const CJ=[
+ {id:1,name:'Conjunto 1',bowl:1,x:-680,z:220,color:'#4fc3ff',mv:'MV1',st:0,duct:'L',built:false},
+ {id:2,name:'Conjunto 2',bowl:2,x:90,z:230,color:'#ffb020',mv:'MV2',st:0,duct:'C',built:true},
+ {id:3,name:'Conjunto 3',bowl:1,x:-680,z:-220,color:'#ff5fa2',mv:'MV1',st:3,duct:'L',built:false},
+ {id:4,name:'Conjunto 4',bowl:2,x:700,z:-250,color:'#9be15d',mv:'MV2',st:3,duct:'R',built:true},
+];
+const BOWL={1:{x:-400,z:0},2:{x:400,z:0}};
+const MV={MV1:{x0:40,hole:200,name:'Manifold MV1'},MV2:{x0:380,hole:520,name:'Manifold MV2'}};
+const LN=[
+ {k:'A',n:1,label:'Avanço',fn:'avanço',st:0,port:'A',fit:'cylA',dest:'Cilindro · lado avanço'},
+ {k:'A',n:2,label:'Avanço',fn:'avanço',st:0,port:'B',fit:'cylB',dest:'Cilindro · lado recuo'},
+ {k:'S',n:1,label:'Soprador',fn:'sopro',st:1,port:'A',fit:'blowA',dest:'Bloco de escape · sopro 1'},
+ {k:'S',n:2,label:'Soprador',fn:'sopro',st:2,port:'A',fit:'blowB',dest:'Bloco de escape · sopro 2'},
+];
+const DUCTN={F:'Eletrocalha frontal',L:'Eletrocalha esquerda',R:'Eletrocalha direita',C:'Eletrocalha central'};
+const STL={ok:'Ligado',pend:'Pendente',conf:'A confirmar'};
+const SKEY='gemeo-parafusamento-status-v1';
+
+/* ---------- cena ---------- */
+const $=s=>document.querySelector(s);
+const stage=$('#stage');
+let renderer;
+try{renderer=new (window.__FakeRenderer||THREE.WebGLRenderer)({antialias:true,alpha:true});}
+catch(e){$('#load').textContent='Este aparelho não conseguiu abrir a visualização 3D.';throw e;}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,1,10,60000);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=120;controls.maxDistance=12000;controls.maxPolarAngle=Math.PI*.62;
+scene.add(new THREE.HemisphereLight(0xe6eef7,0x1a1e22,1.15));
+const sun=new THREE.DirectionalLight(0xffffff,1.9);sun.position.set(1800,3500,2400);scene.add(sun);
+const rim=new THREE.DirectionalLight(0x9fd8ff,.7);rim.position.set(-2500,1200,-2000);scene.add(rim);
+
+const structMats=new Set(),edgeList=[],pickables=[];
+const edgeMat=new THREE.LineBasicMaterial({color:0x9fe8c0,transparent:true,opacity:.35});
+function std(c,r,m,op,side){const x=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});if(op!=null){x.transparent=true;x.opacity=op;x.depthWrite=false;}if(side)x.side=THREE.DoubleSide;x.userData.base={op:op??1,tr:op!=null,dw:op==null};structMats.add(x);return x;}
+const M={
+ steel:std(0x2c3035,.5,.65),plate:std(0x1b1e21,.55,.25),alu:std(0xc2c8cd,.32,.85),
+ duct:std(0xb9bfc3,.75,0),lid:std(0xd6dadc,.7,0),white:std(0xeceeee,.6,0),glass:std(0xe8f2f6,.15,0,.22,true),
+ bowl:std(0xa4aab0,.28,.9,null,true),drum:std(0x5a6067,.42,.75),green:std(0x2f8a3a,.7,0),orange:std(0xf5a524,.45,0),
+ valve:std(0x202428,.5,.25),vbase:std(0xbcc2c7,.32,.85),coil:std(0x121416,.6,.1),red:std(0xd83a2f,.5,0),
+ blue:std(0x1f6bff,.35,.1),robot:std(0xf2f3f6,.45,0),lav:std(0xdad7f0,.45,0),brass:std(0xc8a04a,.35,.9),
+ dark:std(0x24292e,.7,.1),khaki:std(0x8f8566,.5,.3),rubber:std(0x0c0d0e,.9,0),gauge:std(0xf4f6f7,.4,0),
+ ghost:std(0xb8f5d0,.6,0,.28,true),screw:std(0xb89a4c,.35,.9),
+};
+const gT=new THREE.Group(),gCell=new THREE.Group(),gLid=new THREE.Group(),gTube=new THREE.Group();
+scene.add(gT,gCell,gTube);gT.add(gLid);
+
+function edges(geo,m){const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo,30),edgeMat);e.visible=false;m.add(e);edgeList.push(e);}
+function info(m,t){if(t){m.userData.info=t;pickables.push(m);}return m;}
+function box(g,mat,x0,y0,z0,x1,y1,z1,t,noEdge){const geo=new THREE.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0));const m=new THREE.Mesh(geo,mat);m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);g.add(m);if(!noEdge)edges(geo,m);return info(m,t);}
+function cyl(g,mat,r,h,x,y,z,ax,t,seg){const geo=new THREE.CylinderGeometry(r,r,h,seg||24);const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);if(ax==='x')m.rotation.z=Math.PI/2;if(ax==='z')m.rotation.x=Math.PI/2;g.add(m);return info(m,t);}
+function beam(g,mat,a,b,w,h,t){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b);const geo=new THREE.BoxGeometry(w,h,A.distanceTo(B));const m=new THREE.Mesh(geo,mat);m.position.copy(A).add(B).multiplyScalar(.5);g.add(m);m.lookAt(B);edges(geo,m);return info(m,t);}
+
+/* chão */
+{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');if(x){const gr=x.createRadialGradient(128,128,10,128,128,128);gr.addColorStop(0,'rgba(120,150,160,.28)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,256,256);}
+ const tex=new THREE.CanvasTexture(c);const fl=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));fl.rotation.x=-Math.PI/2;fl.position.set(900,0,0);scene.add(fl);
+ const grid=new THREE.GridHelper(9000,90,0x3a4a52,0x223038);grid.position.set(900,1,0);grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);}
+
+/* ---------- mesa ---------- */
+box(gT,M.plate,-800,782,-400,800,800,400,'Tampo da mesa · chapa preta');
+for(const sx of[-1,1])for(const sz of[-1,1]){
+ box(gT,M.steel,sx*780-20,40,sz*380-20,sx*780+20,782,sz*380+20,'Pé da mesa · tubo 40×40');
+ cyl(gT,M.alu,8,40,sx*780,20,sz*380);cyl(gT,M.rubber,34,10,sx*780,5,sz*380,null,'Pé nivelador');}
+for(const y of[100,742]){box(gT,M.steel,-760,y,360,760,y+40,400);box(gT,M.steel,-760,y,-400,760,y+40,-360);box(gT,M.steel,-800,y,-360,-760,y+40,360);box(gT,M.steel,760,y,-360,800,y+40,360);}
+box(gT,M.steel,-780,380,-360,-740,420,360,'Travessa de apoio das válvulas');box(gT,M.steel,740,380,-360,780,420,360,'Travessa de apoio das válvulas');
+box(gT,M.plate,-740,420,150,740,430,330,'Chapa de montagem · válvulas e FRL');
+
+/* eletrocalhas: perfil U com dentes */
+const DUCT={F:{ax:'x',a:-785,b:785,c:360},B:{ax:'x',a:-785,b:785,c:-360},L:{ax:'z',a:-335,b:335,c:-760},R:{ax:'z',a:-335,b:335,c:760},C:{ax:'z',a:-335,b:335,c:0}};
+const toothGeo=new THREE.BoxGeometry(6,35,2.4);
+function duct(key,d){
+ const P=(u,v,y0,y1,w0,w1)=>d.ax==='x'?[u,y0,d.c+w0,v,y1,d.c+w1]:[d.c+w0,y0,u,d.c+w1,y1,v];
+ const nm=(DUCTN[key]||'Eletrocalha traseira')+' · 50×50 recortada';
+ box(gT,M.duct,...P(d.a,d.b,800,803,-25,25),nm);
+ for(const s of[-1,1]){box(gT,M.duct,...P(d.a,d.b,800,815,s*25-1.2*s-1.2,s*25-1.2*s+1.2),null,true);
+  const n=Math.floor((d.b-d.a)/12),im=new THREE.InstancedMesh(toothGeo,M.duct,n),o=new THREE.Object3D();
+  for(let i=0;i<n;i++){const u=d.a+6+i*12;if(d.ax==='x'){o.position.set(u,832.5,d.c+s*23.8);o.rotation.set(0,0,0);}else{o.position.set(d.c+s*23.8,832.5,u);o.rotation.set(0,Math.PI/2,0);}o.updateMatrix();im.setMatrixAt(i,o.matrix);}
+  gT.add(im);}
+ box(gLid,M.lid,...P(d.a,d.b,850,853,-26,26),'Tampa da eletrocalha',true);
+ const out=d.ax==='x'?new THREE.BoxGeometry(d.b-d.a,50,50):new THREE.BoxGeometry(50,50,d.b-d.a);const h=new THREE.Mesh(out,new THREE.MeshBasicMaterial({visible:false}));
+ h.position.set(d.ax==='x'?(d.a+d.b)/2:d.c,825,d.ax==='x'?d.c:(d.a+d.b)/2);gT.add(h);edges(out,h);
+}
+for(const k in DUCT)duct(k,DUCT[k]);
+
+/* furos de passagem */
+for(const [k,v] of Object.entries(MV)){const t=new THREE.Mesh(new THREE.TorusGeometry(21,3.5,10,32),M.rubber);t.rotation.x=Math.PI/2;t.position.set(v.hole,780,360);gT.add(t);info(t,`Furo de passagem ${k==='MV1'?'F1':'F2'} · passa as mangueiras do ${k} para a eletrocalha frontal`);}
+
+/* bandejas vibratórias */
+const bowlProf=[[0,250],[150,250],[162,272],[205,350],[298,468],[304,480]].map(p=>new THREE.Vector2(p[0],p[1]));
+const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(7);
+function bowl(id){const b=BOWL[id],g=new THREE.Group();g.position.set(b.x,800,b.z);gT.add(g);
+ cyl(g,M.drum,225,232,0,116,0,null,`Bandeja ${id} · base vibratória NTG`,48);
+ cyl(g,M.steel,248,16,0,240,0,null,null,48);
+ const lg=new THREE.LatheGeometry(bowlProf,64);const bm=new THREE.Mesh(lg,M.bowl);g.add(bm);info(bm,`Bandeja ${id} · panela vibratória`);edges(lg,bm);
+ const hp=[];for(let i=0;i<=200;i++){const t=i/200,a=t*Math.PI*2*3.25,r=164+t*134,y=276+t*196;hp.push(new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));}
+ g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hp),300,5,6),M.alu));
+ if(id===2){const sg=new THREE.CylinderGeometry(3,3,16,6),im=new THREE.InstancedMesh(sg,M.screw,180),o=new THREE.Object3D();
+  for(let i=0;i<180;i++){const a=rnd()*6.283,r=Math.sqrt(rnd())*140;o.position.set(Math.cos(a)*r,258+rnd()*6,Math.sin(a)*r);o.rotation.set(Math.PI/2,rnd()*3,rnd()*3);o.updateMatrix();im.setMatrixAt(i,o.matrix);}g.add(im);}
+}
+bowl(1);bowl(2);
+
+/* conjuntos de escape */
+const FIT={};const heads={};
+function conjunto(c){
+ const b=BOWL[c.bowl],d=new THREE.Vector3(b.x-c.x,0,b.z-c.z).normalize();
+ const m=c.built?null:M.ghost,g=new THREE.Group();g.position.set(c.x,800,c.z);gT.add(g);
+ const sfx=c.built?'':' · previsto, aguardando peças';
+ box(g,m||M.alu,-35,0,-35,35,4,35);box(g,m||M.alu,-22.5,4,-22.5,22.5,300,22.5,`${c.name} · coluna perfil 45×45${sfx}`);
+ const h=new THREE.Group();h.position.set(0,300,0);h.rotation.y=Math.atan2(d.x,d.z);g.add(h);heads[c.id]=h;
+ box(h,m||M.alu,-25,0,-60,25,50,42,`${c.name} · cilindro compacto de avanço${sfx}`);
+ box(h,m||M.alu,-32,4,42,32,46,52);
+ box(h,m||M.dark,-25,0,52,25,55,114,`${c.name} · bloco de escape com 2 sopradores${sfx}`);
+ cyl(h,m||M.alu,6,64,0,86,104,null,`${c.name} · sensor indutivo M12${sfx}`,16);
+ const fits={cylA:[0,72,-34],cylB:[0,72,22],blowA:[-13,63,72],blowB:[13,63,72]};
+ for(const [k,p] of Object.entries(fits)){
+  if(k.startsWith('cyl')){box(h,m||M.rubber,-8,50,p[2]-8,8,64,p[2]+8);cyl(h,m||M.alu,4,22,12,64,p[2],null,`${c.name} · reguladora de fluxo${sfx}`,12);}
+  else cyl(h,m||M.rubber,5,8,p[0],59,p[2],null,null,12);
+  cyl(h,m||M.blue,6.5,8,p[0],p[1]-4,p[2],null,`${c.name} · engate rápido Ø6${sfx}`,16);
+ }
+ h.updateWorldMatrix(true,true);
+ for(const [k,p] of Object.entries(fits))FIT[c.id+k]=h.localToWorld(new THREE.Vector3(...p));
+ const s=new THREE.Vector3(b.x,1255,b.z).addScaledVector(d.clone().negate(),-0).add(d.clone().multiplyScalar(-290));
+ const e=h.localToWorld(new THREE.Vector3(0,58,112));
+ beam(gT,m||M.alu,[s.x,s.y,s.z],[e.x,e.y,e.z],26,5,`${c.name} · trilho de saída da bandeja ${c.bowl}`);
+}
+CJ.forEach(conjunto);
+
+/* manifolds */
+function manifold(key){const v=MV[key],x0=v.x0;
+ box(gT,M.vbase,x0,430,205,x0+240,450,275,`${v.name} · base para 8 válvulas`);
+ for(let i=0;i<8;i++){const x=x0+16+i*26;
+  box(gT,M.valve,x+1,450,210,x+25,500,270,`${key} · E${i+1} · válvula 5/2 simples solenoide`);
+  box(gT,M.coil,x+2,455,270,x+24,496,292);box(gT,M.red,x+8,500,262,x+18,504,268,null,true);
+  const used=(i<6);
+  for(const z of[229,251]){if(used)cyl(gT,M.blue,6.5,8,x+13,504,z,null,`${key} · E${i+1} · porta ${z<240?'A (4)':'B (2)'}`,16);else cyl(gT,M.brass,4,5,x+13,502.5,z,null,`${key} · E${i+1} · reserva, porta plugada`,10);}
+ }
+ for(const [xx,lab] of[[x0-10,'esquerda'],[x0+250,'direita']]){
+  cyl(gT,M.brass,6,22,xx+(lab==='esquerda'?-2:2),440,222,'x',`${key} · silenciador de escape R`,12);cyl(gT,M.brass,6,22,xx+(lab==='esquerda'?-2:2),440,258,'x',`${key} · silenciador de escape R`,12);
+  if(lab==='esquerda')cyl(gT,M.blue,7,10,x0-5,446,240,'x',`${key} · entrada de ar P`,16);else cyl(gT,M.brass,5,8,x0+244,446,240,'x',`${key} · P plugado`,10);}
+}
+manifold('MV1');manifold('MV2');
+
+/* FRL */
+box(gT,M.khaki,-560,452,216,-440,512,264,'Unidade de preparação (FRL) · filtro + regulador');
+cyl(gT,M.glass,22,80,-530,400,240,null,'Copo do filtro');cyl(gT,M.glass,22,80,-470,400,240,null,'Copo do lubrificador / coalescente');
+cyl(gT,M.gauge,24,8,-500,482,268,'z','Manômetro');cyl(gT,M.dark,14,40,-500,532,240,null,'Manopla de regulagem');
+cyl(gT,M.blue,8,12,-566,480,240,'x','FRL · entrada');cyl(gT,M.blue,8,12,-434,480,240,'x','FRL · saída');
+
+/* ---------- célula ---------- */
+{const g=gCell,X0=1300,X1=2900,Z0=-600,Z1=600;
+ box(g,M.white,X0,60,Z0,X1,900,Z1,'Célula · base fechada');
+ box(g,M.dark,1600,140,Z1,2500,840,Z1+5,null,true);
+ for(const x of[X0+80,X1-80])for(const z of[Z0+80,Z1-80])cyl(g,M.rubber,35,60,x,30,z,null,'Rodízio');
+ box(g,M.alu,X0,900,Z0,X1,914,Z1,'Célula · mesa de trabalho');
+ for(const x of[X0,X1-40])for(const z of[Z0,Z1-40])box(g,M.plate,x,914,z,x+40,2000,z+40,'Estrutura · perfil preto 40×40');
+ for(const z of[Z0,Z1-40,-20])box(g,M.plate,X0,1960,z,X1,2000,z+40);
+ for(const x of[X0,X1-40,2100])box(g,M.plate,x,1960,Z0,x+40,2000,Z1);
+ box(g,M.glass,X0+40,914,Z0,X1-40,1960,Z0+6,'Painel de fechamento traseiro');
+ box(g,M.glass,X0,914,Z0+40,X0+6,1960,Z1-40,'Painel de fechamento lateral');
+ box(g,M.glass,X0+40,1330,Z1-6,X1-40,1960,Z1,'Painel frontal superior');
+ const door=new THREE.Group();door.position.set(X1,914,Z1-40);door.rotation.y=-1.05;g.add(door);box(door,M.glass,0,0,-1160,6,1046,0,'Porta lateral (aberta)');
+ const conv=(x,z0,z1,t)=>{box(g,M.alu,x-125,900,z0,x+125,948,z1,t);box(g,M.green,x-110,948,z0,x+110,956,z1,null,true);};
+ conv(1750,-150,1080,'Esteira de entrada · peça A');conv(2150,-150,1080,'Esteira de entrada · peça B');
+ {box(g,M.alu,2350,900,-375,3450,948,-125,'Esteira de saída');box(g,M.green,2350,948,-360,3450,956,-140,null,true);}
+ for(const x of[1610,1890,2010,2290])box(g,M.orange,x-15,960,Z1+8,x+15,1380,Z1+38,'Cortina de luz Omron F3SG-SRA · entrada');
+ for(const z of[-405,-95])box(g,M.orange,X1+8,960,z-15,X1+38,1380,z+15,'Cortina de luz Omron F3SG-SRA · saída');
+ /* SCARA */
+ box(g,M.robot,1880,914,-520,2080,1160,-300,'Robô SCARA HIWIN · base (controlador RC4)');
+ cyl(g,M.robot,70,260,1980,1290,-410,null,'SCARA · coluna',32);
+ beam(g,M.robot,[1980,1420,-410],[2150,1420,-180],120,80,'SCARA · braço 1');
+ beam(g,M.robot,[2150,1440,-180],[2160,1440,40],100,70,'SCARA · braço 2');
+ cyl(g,M.alu,10,420,2160,1250,40,null,'SCARA · eixo Z (fuso)',16);
+ cyl(g,M.dark,32,140,2160,1060,40,null,'Parafusadeira',24);
+ /* robô articulado */
+ cyl(g,M.lav,115,120,2600,974,150,null,'Robô articulado HIWIN · base',32);
+ cyl(g,M.lav,95,110,2600,1090,150,null,null,32);
+ beam(g,M.lav,[2600,1140,150],[2560,1560,120],120,120,'Robô articulado · braço');
+ beam(g,M.lav,[2560,1560,120],[2380,1620,260],90,90,'Robô articulado · antebraço');
+ cyl(g,M.dark,30,90,2370,1570,270,null,'Ferramenta',20);
+}
+
+/* ---------- mangueiras ---------- */
+function pathOf(pts,r=16){const P=pts.map(p=>p.isVector3?p.clone():new THREE.Vector3(...p)),Q=[P[0]];
+ for(const p of P.slice(1))if(p.distanceTo(Q[Q.length-1])>.5)Q.push(p);
+ const cp=new THREE.CurvePath();let prev=Q[0].clone();
+ for(let i=1;i<Q.length-1;i++){const a=Q[i-1],b=Q[i],c=Q[i+1];const di=b.clone().sub(a),dout=c.clone().sub(b);const li=di.length(),lo=dout.length();di.normalize();dout.normalize();
+  const rr=Math.min(r,li*.45,lo*.45),s=b.clone().addScaledVector(di,-rr),e=b.clone().addScaledVector(dout,rr);
+  if(s.distanceTo(prev)>.01)cp.add(new THREE.LineCurve3(prev,s));cp.add(new THREE.QuadraticBezierCurve3(s,b.clone(),e));prev=e;}
+ cp.add(new THREE.LineCurve3(prev,Q[Q.length-1].clone()));return cp;}
+
+const R=[];/* ligações */
+const lane=k=>({o:-18.75+(k%6)*7.5,y:809+Math.floor(k/6)*7.6,L:Math.floor(k/6)});
+let kk=0;const order=[1,3,2,4];
+for(const id of order){const c=CJ.find(x=>x.id===id);
+ LN.forEach((ln,li)=>{const k=kk++,{o,y,L}=lane(k),mv=MV[c.mv],st=c.st+ln.st,sx=mv.x0+16+st*26+13,pz=ln.port==='B'?251:229,hx=mv.hole+(L-1)*9,zF=360+o;
+  const zE=c.z+(li-1.5)*9,face=c.duct==='R'?c.x+28:c.x-28,Xd=c.duct==='L'?-760-o:c.duct==='R'?760+o:o,f=FIT[c.id+ln.fit];
+  const pts=[[sx,508,pz],[sx,565,pz],[hx,650,zF],[hx,y,zF],[Xd,y,zF],[Xd,y,zE],[face,y,zE],[face,1060,zE],[f.x,f.y+70,f.z],[f.x,f.y+1,f.z]];
+  const id2=`${ln.k}${c.id}.${ln.n}`;
+  R.push({id:id2,title:`${ln.label} ${c.id}.${ln.n}`,group:c.id,cj:c,fn:ln.fn,color:c.color,ico:ln.fn==='avanço'?'cyl':'air',
+   from:`${c.mv} · E${st+1} · porta ${ln.port==='A'?'A (4)':'B (2)'}`,to:`${c.name} · ${ln.dest}`,tube:'PU Ø6×4',d:6,
+   ducts:['F',c.duct],steps:[`${c.mv} E${st+1}`,`Furo ${c.mv==='MV1'?'F1':'F2'}`,DUCTN.F,DUCTN[c.duct],`Coluna ${c.name}`,ln.fn==='avanço'?'Reguladora':'Soprador'],
+   def:c.built?(ln.fn==='sopro'?'ok':(c.id===2?'conf':'pend')):'pend',clp:'a definir',pts,mvKey:c.mv,st,port:ln.port});
+ });}
+const SUP='#ff6b5e',SUP2='#c9b8ff';
+R.unshift(
+ {id:'P0',title:'Entrada de ar geral',group:0,fn:'alimentação',color:SUP,ico:'valve',from:'Rede de ar comprimido',to:'FRL · entrada',tube:'PU Ø10×6,5',d:10,ducts:[],steps:['Rede','Por baixo da mesa','FRL'],def:'ok',clp:'—',pts:[[-1350,180,240],[-950,180,240],[-830,300,240],[-640,480,240],[-572,480,240]]},
+ {id:'P1',title:'Alimentação MV1',group:0,fn:'alimentação',color:SUP2,ico:'valve',from:'FRL · saída (T)',to:'MV1 · entrada P',tube:'PU Ø8',d:8,ducts:[],steps:['FRL','Chapa de montagem','MV1 P'],def:'ok',clp:'—',pts:[[-428,480,240],[-380,480,240],[-330,460,312],[0,446,312],[0,446,240],[35,446,240]]},
+ {id:'P2',title:'Alimentação MV2',group:0,fn:'alimentação',color:SUP2,ico:'valve',from:'FRL · saída (T)',to:'MV2 · entrada P',tube:'PU Ø8',d:8,ducts:[],steps:['FRL','Chapa de montagem','MV2 P'],def:'conf',clp:'—',pts:[[-428,480,240],[-380,480,240],[-330,466,320],[345,446,320],[345,446,240],[375,446,240]]},
+);
+
+const flowGeo=new THREE.SphereGeometry(4.6,10,8),flowMat=new THREE.MeshBasicMaterial({color:0xeafff3});
+const flow=new THREE.InstancedMesh(flowGeo,flowMat,16);flow.visible=false;scene.add(flow);
+const pickMat=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+for(const r of R){
+ r.curve=pathOf(r.pts,r.d>6?40:16);r.len=r.curve.getLength();
+ const seg=Math.min(500,Math.ceil(r.len/9));
+ r.mat=new THREE.MeshStandardMaterial({color:r.color,roughness:.32,metalness:.05,emissive:new THREE.Color(r.color),emissiveIntensity:.12});
+ r.mesh=new THREE.Mesh(new THREE.TubeGeometry(r.curve,seg,r.d/2,10),r.mat);r.mesh.userData.route=r;gTube.add(r.mesh);
+ const pk=new THREE.Mesh(new THREE.TubeGeometry(r.curve,Math.ceil(seg/3),14,6),pickMat);pk.userData.route=r;gTube.add(pk);pickables.push(pk);
+}
+const byId=Object.fromEntries(R.map(r=>[r.id,r]));
+
+/* rótulos */
+const labels=[];const lay=$('#labels');
+function tag(text,pos,color,cls){const el=document.createElement('div');el.className='tag'+(cls?' '+cls:'');if(color){const i=document.createElement('i');i.style.background=color;el.append(i);}el.append(document.createTextNode(text));lay.append(el);const L={el,pos:pos.clone?pos.clone():new THREE.Vector3(...pos)};labels.push(L);return L;}
+const fixed=[];
+fixed.push(tag('Bandeja 1',[-400,1320,0]),tag('Bandeja 2',[400,1320,0]));
+for(const c of CJ)fixed.push(tag(`C${c.id}${c.built?'':' · previsto'}`,heads[c.id].localToWorld(new THREE.Vector3(0,140,30)),c.color));
+fixed.push(tag('MV1',[160,560,300]),tag('MV2',[500,560,300]),tag('FRL',[-500,560,240]),tag('Célula robótica',[2100,2080,0]));
+let endTags=[];
+
+/* ---------- estado ---------- */
+let status={},sel=null,filt='todos',xray=false,showCell=true,lids=false,doFlow=true,realColor=false,showTags=true,tab='lig';
+function loadStatus(){try{return JSON.parse(localStorage.getItem(SKEY)||'{}')||{};}catch(e){return{};}}
+function saveStatus(){try{localStorage.setItem(SKEY,JSON.stringify(status));}catch(e){}}
+const stOf=r=>status[r.id]||r.def;
+const fmtM=mm=>(mm/1000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' m';
+
+/* raio-x */
+function applyXray(){const on=xray||!!sel;
+ for(const m of structMats){const b=m.userData.base;m.transparent=on||b.tr;m.opacity=on?Math.min(b.op,.09):b.op;m.depthWrite=on?false:b.dw;m.needsUpdate=true;}
+ for(const e of edgeList)e.visible=on;
+ for(const r of R){const dim=sel&&sel!==r;r.mat.transparent=dim||realColor;r.mat.opacity=dim?.14:(realColor?.78:1);r.mat.depthWrite=!dim;r.mat.emissiveIntensity=sel===r?.55:.12;
+  r.mat.color.set(realColor?(r.group===0&&r.id==='P0'?'#d8392f':'#7fbfff'):r.color);r.mat.emissive.set(sel===r?r.color:(realColor?'#000':r.color));r.mat.needsUpdate=true;}
+}
+
+/* câmera */
+let anim=null,fly=null;
+const VIEWS={geral:[[-2300,2600,3500],[650,850,0]],mesa:[[-1150,1700,1700],[0,880,0]],valv:[[150,640,1180],[260,470,240]],topo:[[0,3300,12],[0,800,0]]};
+function goTo(p,t,ms=900){fly=null;anim={p0:camera.position.clone(),t0:controls.target.clone(),p1:new THREE.Vector3(...p),t1:new THREE.Vector3(...t),s:performance.now(),ms};}
+function frame(r){const b=new THREE.Box3().setFromObject(r.mesh),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
+ const dir=camera.position.clone().sub(controls.target).normalize();if(dir.y<.25){dir.y=.45;dir.normalize();}
+ const asp=Math.min(1,camera.aspect),p=c.clone().addScaledVector(dir,Math.max(s*1.7,700)/asp);goTo(p.toArray(),c.toArray());}
+function startFly(r){anim=null;fly={r,s:performance.now(),ms:Math.min(11000,Math.max(5000,r.len*4.2))};}
+controls.addEventListener('start',()=>{anim=null;fly=null;});
+
+/* seleção */
+function select(r,doFrame=true){sel=r||null;
+ for(const t of endTags)t.el.remove();labels.splice(labels.length-endTags.length,endTags.length);endTags=[];
+ if(sel){const a=sel.curve.getPointAt(0),b=sel.curve.getPointAt(1);
+  const t1=tag('',a,null,'end');t1.el.innerHTML='';t1.el.append(Object.assign(document.createElement('small'),{textContent:'Origem '}),document.createTextNode(sel.from));
+  const t2=tag('',b.clone().add(new THREE.Vector3(0,30,0)),null,'end');t2.el.innerHTML='';t2.el.append(Object.assign(document.createElement('small'),{textContent:'Destino '}),document.createTextNode(sel.to));
+  endTags=[t1,t2];if(doFrame)frame(sel);if(!matchMedia('(max-width:900px)').matches)$('#panel').scrollTo?.({top:0,behavior:'smooth'});}
+ flow.visible=!!sel&&doFlow;applyXray();renderCard();renderList();snap();
+}
+
+/* ---------- UI ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TOOLS=[
+ {id:'geral',ic:'home',t:'Geral',v:1},{id:'mesa',ic:'table',t:'Mesa',v:1},{id:'valv',ic:'under',t:'Válvulas',v:1},{id:'topo',ic:'top',t:'Topo',v:1},{sep:1},
+ {id:'xray',ic:'xray',t:'Raio-X'},{id:'cell',ic:'cell',t:'Célula'},{id:'lids',ic:'lid',t:'Tampas'},{id:'flow',ic:'flow',t:'Fluxo'},{id:'real',ic:'color',t:'Cor real'},{id:'tags',ic:'tagi',t:'Rótulos'}];
+function renderBar(){const on={xray,cell:showCell,lids,flow:doFlow,real:realColor,tags:showTags};
+ $('#bar').innerHTML=TOOLS.map(t=>t.sep?'<span class="sep"></span>':`<button class="tb" data-t="${t.id}" ${t.v?'':`aria-pressed="${!!on[t.id]}"`}>${I[t.ic]}<span>${t.t}</span></button>`).join('');}
+$('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;
+ if(VIEWS[t]){if(sel)select(null,false);goTo(...VIEWS[t]);return;}
+ if(t==='xray')xray=!xray;if(t==='cell')showCell=!showCell;if(t==='lids')lids=!lids;if(t==='flow'){doFlow=!doFlow;flow.visible=!!sel&&doFlow;}if(t==='real')realColor=!realColor;if(t==='tags')showTags=!showTags;
+ gCell.visible=showCell;gLid.visible=lids;lay.style.display=showTags?'':'none';applyXray();renderBar();snap();});
+$('#legend').innerHTML=[...CJ.map(c=>[c.color,c.name]),[SUP,'Entrada de ar'],[SUP2,'Alimentação dos manifolds']].map(([c,n])=>`<span>${esc(n)}<i style="background:${c}"></i></span>`).join('');
+
+const CH=[['todos','Todas'],['avanço','Avanço'],['sopro','Sopradores'],['alimentação','Alimentação'],['pend','Pendentes']];
+function renderChips(){$('#chips').innerHTML=CH.map(([k,t])=>`<button data-f="${k}" aria-pressed="${filt===k}">${t}</button>`).join('');}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filt=b.dataset.f;renderChips();renderList();snap();});
+$('#q').addEventListener('input',renderList);
+const sub=r=>`${r.from.split(' · ').slice(0,2).join(' ')} → ${r.fn==='alimentação'?r.to:r.to.split(' · ').slice(1).join(' · ')} · ${fmtM(r.len)}`;
+function visible(r){const q=$('#q').value.trim().toLowerCase();if(filt==='pend'&&stOf(r)==='ok')return false;if(!['todos','pend'].includes(filt)&&r.fn!==filt)return false;
+ if(q&&!(r.title+' '+r.from+' '+r.to+' '+r.tube+' '+(r.steps||[]).join(' ')).toLowerCase().includes(q))return false;return true;}
+function renderList(){const groups=[[0,'Alimentação de ar','#d9dde0',null],...CJ.map(c=>[c.id,c.name,c.color,`Bandeja ${c.bowl} · ${c.mv}${c.built?'':' · aguardando peças'}`])];
+ let html='';for(const [g,n,col,meta] of groups){const all=R.filter(r=>r.group===g),rs=all.filter(visible);if(!rs.length)continue;const done=all.filter(r=>stOf(r)==='ok').length;
+  html+=`<div class="grp"><div class="gh"><h3><i style="background:${col}"></i>${esc(n)}</h3><small>${meta?esc(meta)+' · ':''}${done}/${all.length}</small></div>`+
+  rs.map(r=>{const s=stOf(r);return `<button class="it" data-r="${r.id}" aria-current="${sel===r}"><span class="ic" style="background:${r.color}">${I[r.ico]}</span><span><b>${esc(r.title)}</b><span>${esc(sub(r))}</span></span><span class="st"><i class="s-${s}"></i>${STL[s]}</span></button>`;}).join('')+'</div>';}
+ $('#list').innerHTML=html||'<p class="empty">Nenhuma ligação com esse filtro.</p>';renderProg();}
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;select(byId[b.dataset.r]);if(matchMedia('(max-width:900px)').matches)stage.scrollIntoView({behavior:'smooth',block:'start'});});
+
+function renderCard(){const c=$('#card');if(!sel){c.hidden=true;c.innerHTML='';return;}const r=sel,s=stOf(r);c.hidden=false;
+ c.innerHTML=`<div class="ch"><span class="ic" style="background:${r.color}">${I[r.ico]}</span><div><h2>${esc(r.title)}</h2><p>${r.group?esc(r.cj.name+' · Bandeja '+r.cj.bowl):'Alimentação de ar'}</p></div><button class="x" id="cx" aria-label="Fechar">${I.x}</button></div>
+ <dl><dt>Origem</dt><dd>${esc(r.from)}</dd><dt>Destino</dt><dd>${esc(r.to)}</dd><dt>Tubo</dt><dd>${esc(r.tube)}</dd><dt>Comprimento</dt><dd>${fmtM(r.len)} <span class="note">· cortar ${fmtM(r.len*1.1)}</span></dd><dt>Saída CLP</dt><dd>${esc(r.clp)}</dd></dl>
+ <div class="route">${r.steps.map((x,i)=>(i?'<em>›</em>':'')+`<span>${esc(x)}</span>`).join('')}</div>
+ <div class="seg" role="group" aria-label="Status">${['ok','conf','pend'].map(k=>`<button data-s="${k}" aria-pressed="${s===k}"><i class="dot s-${k}"></i>${STL[k]}</button>`).join('')}</div>
+ <div class="acts"><button class="btn pri" id="cfly">${I.play}<span>Percorrer trajeto</span></button><button class="btn" id="cfr">${I.target}<span>Enquadrar</span></button></div>`;
+ $('#cx').onclick=()=>select(null,false);$('#cfly').onclick=()=>startFly(r);$('#cfr').onclick=()=>frame(r);
+ c.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{status[r.id]=b.dataset.s;saveStatus();renderCard();renderList();renderRes();snap();});
+ }
+
+function renderProg(){const done=R.filter(r=>stOf(r)==='ok').length;$('#prog span').textContent=`${done}/${R.length} ligadas`;}
+function renderRes(){const done=R.filter(r=>stOf(r)==='ok').length,tot=R.reduce((a,r)=>a+r.len,0);
+ $('#k-done').textContent=`${done}/${R.length}`;$('#k-len').textContent=fmtM(tot);
+ const byT={};for(const r of R)byT[r.tube]=(byT[r.tube]||0)+r.len;
+ $('#tubes').innerHTML=Object.entries(byT).map(([t,l])=>`<b>${esc(t)}</b><span>${fmtM(l*1.1)}</span>`).join('');
+ const area=44*44;$('#ducts').innerHTML=['F','L','C','R'].map(k=>{const rs=R.filter(r=>r.ducts.includes(k)),a=rs.reduce((s,r)=>s+Math.PI*(r.d/2)**2,0),p=a/area*100;
+  return `<div class="row"><span>${esc(DUCTN[k].replace('Eletrocalha ',''))}</span><span class="track"><i style="width:${Math.min(100,p).toFixed(1)}%"></i><u style="left:40%"></u></span><em>${rs.length} · ${p.toFixed(0)}%</em></div>`;}).join('');
+ $('#mvmap').innerHTML=Object.keys(MV).map(k=>`<h4>${k}</h4><div class="sts">${Array.from({length:8},(_,i)=>{const rs=R.filter(r=>r.mvKey===k&&r.st===i);if(!rs.length)return `<span class="stn res">E${i+1}<small>reserva</small></span>`;
+  return `<button class="stn" data-r="${rs[0].id}" style="background:${rs[0].color}">E${i+1}<small>${rs.map(r=>esc(r.id.replace(/^[AS]/,r.fn==='avanço'?'A':'S'))).join(' ')}</small></button>`;}).join('')}</div>`).join('');
+}
+$('#mvmap').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;setTab('lig');select(byId[b.dataset.r]);});
+function tsv(){return ['Ligação\tOrigem\tDestino\tTubo\tComprimento (m)\tCortar (m)\tStatus',...R.map(r=>[r.title,r.from,r.to,r.tube,(r.len/1000).toFixed(2),(r.len*1.1/1000).toFixed(2),STL[stOf(r)]].join('\t'))].join('\n');}
+$('#copy').addEventListener('click',async e=>{const s=e.currentTarget.querySelector('span');try{await navigator.clipboard.writeText(tsv());s.textContent='Copiado';}catch(err){s.textContent='Não foi possível copiar';}setTimeout(()=>s.textContent='Copiar tabela de ligações',1800);});
+addEventListener('claude:export',e=>e.detail.setRows('#list',R.map(r=>({'Ligação':r.title,'Origem':r.from,'Destino':r.to,'Tubo':r.tube,'Comprimento (m)':(r.len/1000).toFixed(2),'Trajeto':r.steps.join(' > '),'Status':STL[stOf(r)]}))));
+function setTab(t){tab=t;$('#t-lig').setAttribute('aria-selected',t==='lig');$('#t-res').setAttribute('aria-selected',t==='res');$('#p-lig').hidden=t!=='lig';$('#p-res').hidden=t!=='res';snap();}
+$('#t-lig').onclick=()=>setTab('lig');$('#t-res').onclick=()=>{renderRes();setTab('res');};
+
+/* picking e dica */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),tip=$('#tip');let down=null,tipT=0;
+function hit(e){const b=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(ndc,camera);
+ const hs=ray.intersectObjects(pickables.filter(m=>{let o=m;while(o){if(!o.visible)return false;o=o.parent;}return true;}),false);
+ const tub=hs.find(h=>h.object.userData.route);return tub||hs[0];}
+function showTip(e,text){const b=stage.getBoundingClientRect();tip.textContent=text;tip.style.left=Math.min(e.clientX-b.left+14,b.width-270)+'px';tip.style.top=(e.clientY-b.top+14)+'px';tip.style.opacity=1;}
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;down=null;const h=hit(e);
+ if(h&&h.object.userData.route){select(h.object.userData.route);tip.style.opacity=0;}
+ else if(h&&h.object.userData.info){showTip(e,h.object.userData.info);clearTimeout(tipT);tipT=setTimeout(()=>tip.style.opacity=0,2600);}
+ else{tip.style.opacity=0;if(sel)select(null,false);}});
+let mvT=0;renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;const n=performance.now();if(n-mvT<60)return;mvT=n;const h=hit(e);
+ if(h){const r=h.object.userData.route;showTip(e,r?`${r.title} · ${r.from} → ${r.to}`:h.object.userData.info);renderer.domElement.style.cursor=r?'pointer':'default';}else{tip.style.opacity=0;renderer.domElement.style.cursor='';}});
+
+/* laço */
+const v3=new THREE.Vector3(),mtx=new THREE.Object3D();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+const ro=new ResizeObserver(resize);ro.observe(stage);
+const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+function loop(now){requestAnimationFrame(loop);
+ if(anim){const t=Math.min(1,(now-anim.s)/anim.ms),k=ease(t);camera.position.lerpVectors(anim.p0,anim.p1,k);controls.target.lerpVectors(anim.t0,anim.t1,k);if(t>=1)anim=null;}
+ if(fly){const t=Math.min(1,(now-fly.s)/fly.ms),k=ease(t),c=fly.r.curve,p=c.getPointAt(k),q=c.getPointAt(Math.min(1,k+.04));
+  const side=new THREE.Vector3().subVectors(q,p).cross(new THREE.Vector3(0,1,0)).normalize();
+  camera.position.lerp(p.clone().add(new THREE.Vector3(0,170,0)).addScaledVector(side,200).add(new THREE.Vector3(0,0,0)),.08);controls.target.lerp(q,.12);if(t>=1)fly=null;}
+ controls.update();
+ if(sel&&flow.visible){const n=16;for(let i=0;i<n;i++){const t=((now/1000)*(260/sel.len)+i/n)%1;mtx.position.copy(sel.curve.getPointAt(t));mtx.updateMatrix();flow.setMatrixAt(i,mtx.matrix);}flow.instanceMatrix.needsUpdate=true;}
+ renderer.render(scene,camera);
+ if(showTags){const w=stage.clientWidth,h=stage.clientHeight;for(const L of labels){v3.copy(L.pos).project(camera);const vis=v3.z<1&&Math.abs(v3.x)<1.05&&Math.abs(v3.y)<1.05;
+  L.el.style.display=vis?'':'none';if(vis){L.el.style.left=((v3.x+1)/2*w).toFixed(1)+'px';L.el.style.top=((1-v3.y)/2*h).toFixed(1)+'px';}}
+  for(const L of fixed)L.el.style.opacity=sel?.35:1;}
+}
+
+/* persistência entre versões */
+function snap(){window.claude?.hot?.snapshot?.(()=>({status,sel:sel?.id||null,filt,xray,showCell,lids,doFlow,realColor,showTags,tab}));}
+function start(d){d=d||{};status=Object.assign(loadStatus(),d.status||{});filt=d.filt||'todos';
+ for(const k of['xray','showCell','lids','doFlow','realColor','showTags'])if(typeof d[k]==='boolean'){if(k==='xray')xray=d[k];if(k==='showCell')showCell=d[k];if(k==='lids')lids=d[k];if(k==='doFlow')doFlow=d[k];if(k==='realColor')realColor=d[k];if(k==='showTags')showTags=d[k];}
+ gCell.visible=showCell;gLid.visible=lids;lay.style.display=showTags?'':'none';
+ resize();if(camera.aspect<1){VIEWS.geral=[[-1700,2500,3300],[150,860,0]];}camera.position.set(...VIEWS.geral[0]);controls.target.set(...VIEWS.geral[1]);
+ renderBar();renderChips();renderList();renderRes();setTab(d.tab||'lig');
+ if(d.sel&&byId[d.sel])select(byId[d.sel]);else applyXray();
+ $('#load').remove();requestAnimationFrame(loop);}
+const hot=window.claude?.hot;hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
